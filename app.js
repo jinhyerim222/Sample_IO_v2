@@ -103,6 +103,7 @@ document.querySelectorAll('#effects-sec .tab-btn').forEach(btn=>{
     effectMode = btn.dataset.mode;
     if(btn.dataset.metric) barMetric = btn.dataset.metric;
     $('pair-controls').hidden = (effectMode !== 'pair');
+    $('pair-summary').hidden = (effectMode !== 'pair');
     if(effectList.length) renderEffectBars();
   };
 });
@@ -153,13 +154,25 @@ function renderEffectBars(){
     const topList = sorted.slice(0, n);
     const maxVal = Math.max(...topList.flatMap(r=>[r[mA], r[mB]]), 1e-9);
 
+    const maxGapItem = [...effectList].sort((a,b)=>(b[mA]-b[mB])-(a[mA]-a[mB]))[0];
+    const maxGapVal = maxGapItem[mA] - maxGapItem[mB];
+    $('pair-summary').innerHTML =
+      `<strong>짝꿍 비교 요약:</strong> 전체 380개 부문 중 <strong>${labelMap[mA]} − ${labelMap[mB]}</strong> 차이가 가장 큰 산업은 ` +
+      `<strong>${maxGapItem.code} ${maxGapItem.name}</strong> (${maxGapItem[mA].toFixed(3)} vs ${maxGapItem[mB].toFixed(3)}, 차이 <strong>${(maxGapVal>=0?'+':'')+maxGapVal.toFixed(3)}</strong>)입니다.`;
+
     $('bars').replaceChildren(...topList.map((r,idx)=>{
       const wrap=document.createElement('div');
       wrap.className='bar-item';
 
+      const gap = r[mA] - r[mB];
+      const gapStr = (gap>=0?'+':'') + gap.toFixed(3);
+      const badgeClass = gap >= 0 ? 'gap-pill pos' : 'gap-pill neg';
+
       const header=document.createElement('div');
       header.className='bar-row-top';
-      header.innerHTML=`<span><span class="rank-pill">${idx+1}위</span> <strong>${r.code} ${r.name}</strong></span>`;
+      header.innerHTML =
+        `<span><span class="rank-pill">${idx+1}위</span> <strong>${r.code} ${r.name}</strong></span>` +
+        `<span class="${badgeClass}">A−B 차이: ${gapStr}</span>`;
       wrap.append(header);
 
       const makeSubBar=(metricKey, tagLabel)=>{
@@ -237,7 +250,7 @@ async function loadHeatmap(){
       customCodes:hmCustomList
     });
     renderHeatmap();
-    $('hm-detail').textContent='셀을 클릭하면 해당 두 산업 간의 정확한 거래 금액(백만원)과 투입 비중을 볼 수 있습니다.';
+    $('hm-detail').textContent='셀을 클릭하면 거래 금액, 중간투입 비중, 해당 수요 산업 내 공급 순위 및 자기부문 거래 여부가 표시됩니다.';
   }catch(e){
     $('hm-detail').textContent='히트맵 오류: '+e.message;
   }
@@ -294,17 +307,22 @@ function renderHeatmap(){
 
     list.forEach((colSec,j)=>{
       const val=mat[i][j];
+      const isDiag = (rowSec.code === colSec.code);
       const td=document.createElement('td');
-      td.className='hm-cell';
+      td.className='hm-cell' + (isDiag ? ' diag-cell' : '');
       td.style.backgroundColor=getHeatColor(val,maxVal,scale);
       td.title=`${rowSec.name} → ${colSec.name}: ${fmt(val)}백만원`;
       td.onclick=()=>{
         document.querySelectorAll('.hm-cell.selected').forEach(el=>el.classList.remove('selected'));
         td.classList.add('selected');
         const share = colSec.colTotal > 0 ? (val / colSec.colTotal * 100) : 0;
+        const colVals = mat.map((r,idx)=>({idx, v:r[j]})).sort((a,b)=>b.v-a.v);
+        const rankInCol = colVals.findIndex(item=>item.idx===i) + 1;
+        const diagText = isDiag ? ' · <strong>자기부문(대각선) 거래</strong>' : ' · 타 산업 간 거래';
+
         $('hm-detail').innerHTML =
-          `<strong>[${rowSec.code} ${rowSec.name}]</strong> → <strong>[${colSec.code} ${colSec.name}]</strong><br>` +
-          `거래 금액: <strong>${fmt(val)}백만원</strong> (수요 산업 전체 중간투입 대비 약 ${share.toFixed(2)}%)`;
+          `<strong>[${rowSec.code} ${rowSec.name}]</strong> → <strong>[${colSec.code} ${colSec.name}]</strong>${diagText}<br>` +
+          `거래 금액: <strong>${fmt(val)}백만원</strong> · 수요 산업 전체 중간투입 대비 <strong>${share.toFixed(2)}%</strong> · 표시 ${list.length}개 중 공급 <strong>${rankInCol}위</strong>`;
       };
       tr.append(td);
     });
@@ -364,17 +382,26 @@ function renderLinkages(){
   if(!linkages.length) return;
   const maxBL=linkages.reduce((a,b)=>a.backward>b.backward?a:b);
   const maxFL=linkages.reduce((a,b)=>a.forward>b.forward?a:b);
-  const bothHigh=linkages.filter(x=>x.backward>=1 && x.forward>=1).length;
+  const q1 = linkages.filter(x=>x.backward>=1 && x.forward>=1).length;
+  const q2 = linkages.filter(x=>x.backward<1 && x.forward>=1).length;
+  const q3 = linkages.filter(x=>x.backward<1 && x.forward<1).length;
+  const q4 = linkages.filter(x=>x.backward>=1 && x.forward<1).length;
 
   $('linkage-cards').replaceChildren(...[
     ['최고 영향력계수 (후방)', maxBL.backward.toFixed(3), maxBL.code+' '+maxBL.name],
     ['최고 감응도계수 (전방)', maxFL.forward.toFixed(3), maxFL.code+' '+maxFL.name],
-    ['전·후방 모두 1.0 이상 부문', bothHigh+'개', '전체 380개 산업 중 핵심 선도군']
+    ['전·후방 모두 1.0 이상 부문', q1+'개', '전체 380개 산업 중 핵심 선도군']
   ].map(([title,big,sub])=>{
     const d=text('div',title);d.className='card';
     d.append(text('strong',big),text('span',sub));
     return d;
   }));
+
+  $('quadrant-summary').innerHTML =
+    `<strong>4사분면 산업 분포:</strong> 핵심 선도형(후방≥1, 전방≥1) <strong>${q1}개</strong> · ` +
+    `기초 소재형(전방≥1) <strong>${q2}개</strong> · ` +
+    `최종재 견인형(후방≥1) <strong>${q4}개</strong> · ` +
+    `독립·특화형 <strong>${q3}개</strong>`;
 
   renderLinkageScatter();
   renderLinkageTable();
@@ -412,8 +439,8 @@ function renderLinkageScatter(){
     el('line',{x1:padL,y1:y1,x2:padL+plotW,y2:y1,stroke:'#f97316','stroke-dasharray':'5,4','stroke-width':'1.5'})
   );
 
-  const lbl=(txt,x,y,anchor='start')=>{
-    const t=el('text',{x,y,fill:'#475569','font-size':'11','font-weight':'600','text-anchor':anchor});
+  const lbl=(txt,x,y,anchor='start',size='11',weight='600',fill='#475569')=>{
+    const t=el('text',{x,y,fill,'font-size':size,'font-weight':weight,'text-anchor':anchor});
     t.textContent=txt;return t;
   };
   svg.append(
@@ -427,16 +454,21 @@ function renderLinkageScatter(){
   yTitle.setAttribute('transform',`rotate(-90, 16, ${padT+plotH/2})`);
   svg.append(yTitle);
 
+  const topBLSet = new Set([...linkages].sort((a,b)=>b.backward-a.backward).slice(0,4).map(d=>d.code));
+  const topFLSet = new Set([...linkages].sort((a,b)=>b.forward-a.forward).slice(0,4).map(d=>d.code));
+
   linkages.forEach(d=>{
     const color = (d.backward>=1 && d.forward>=1) ? '#4f46e5'
                 : (d.backward>=1) ? '#ea580c'
                 : (d.forward>=1) ? '#0d9488' : '#94a3b8';
+    const px = Number(sx(d.backward).toFixed(1));
+    const py = Number(sy(d.forward).toFixed(1));
     const c=el('circle',{
-      cx:sx(d.backward).toFixed(1),
-      cy:sy(d.forward).toFixed(1),
-      r:'3.8',
+      cx:px,
+      cy:py,
+      r:(topBLSet.has(d.code)||topFLSet.has(d.code)) ? '5' : '3.8',
       fill:color,
-      opacity:'0.8',
+      opacity:'0.85',
       style:'cursor:pointer'
     });
     const showInfo=()=>{
@@ -447,6 +479,14 @@ function renderLinkageScatter(){
     c.onmouseenter=showInfo;
     c.onclick=showInfo;
     svg.append(c);
+
+    if (topBLSet.has(d.code) || topFLSet.has(d.code)) {
+      const shortName = d.name.length > 6 ? d.name.slice(0,6)+'…' : d.name;
+      const anchor = px > W - 90 ? 'end' : 'start';
+      const tx = anchor === 'end' ? px - 6 : px + 6;
+      const ty = Math.max(padT + 28, Math.min(padT + plotH - 18, py - 4));
+      svg.append(lbl(shortName, tx, ty, anchor, '9.5', '700', '#1e293b'));
+    }
   });
 }
 
