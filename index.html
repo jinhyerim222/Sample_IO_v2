@@ -63,7 +63,7 @@
       <p class="note">스크롤하여 전체 열을 볼 수 있습니다. 금액표의 일반 데이터 단위는 백만원입니다.</p>
     </section>
 
-    <!-- 2. 생산 · 수입 · 부가가치 유발효과 순위 막대그래프 (단일 + 짝꿍 비교 통합) -->
+    <!-- 2. 생산 · 수입 · 부가가치 유발효과 순위 막대그래프 -->
     <section id="effects-sec">
       <div class="section-heading">
         <div>
@@ -105,6 +105,8 @@
         </label>
       </div>
 
+      <div id="pair-summary" class="detail-banner" hidden=""></div>
+
       <div class="bar-controls">
         <h3 id="bar-title">생산유발계수 상위 15개 산업</h3>
         <div class="inline-row">
@@ -133,7 +135,7 @@
           <h2>산업연관표 거래 관계 히트맵</h2>
         </div>
       </div>
-      <p class="section-desc">세로축(행) 산업이 가로축(열) 산업에 중간재로 투입되는 거래 규모를 색상 농담으로 표현합니다. 색이 진할수록 거래가 활발하며, <strong>셀을 클릭하면 정확한 거래 금액</strong>이 표시됩니다.</p>
+      <p class="section-desc">세로축(행) 산업이 가로축(열) 산업에 중간재로 투입되는 거래 규모를 색상 농담으로 표현합니다. 색이 진할수록 거래가 활발하며, <strong>셀을 클릭하면 거래 금액·비중·공급 순위</strong>가 표시됩니다.</p>
 
       <div class="grid-controls">
         <label>거래표 시트
@@ -178,7 +180,7 @@
       </div>
 
       <div id="hm-detail" class="detail-banner">
-        자료를 불러온 뒤 히트맵의 셀을 클릭하면 산업 간 거래 금액과 투입 비중이 여기에 표시됩니다.
+        자료를 불러온 뒤 히트맵의 셀을 클릭하면 산업 간 거래 금액, 투입 비중, 공급 순위 및 자기부문 거래 여부가 표시됩니다.
       </div>
 
       <div class="hm-scroll">
@@ -196,11 +198,12 @@
       </div>
       <p class="section-desc">생산유발계수 행렬을 바탕으로 각 산업이 타 산업의 생산을 끌어당기는 힘(영향력계수)과 타 산업에 중간재로 공급되는 민감도(감응도계수)를 분석합니다.</p>
       <div class="cards linkage-summary" id="linkage-cards"></div>
+      <div id="quadrant-summary" class="detail-banner">4사분면별 산업 분포 요약이 여기에 표시됩니다.</div>
 
       <div class="linkage-layout">
         <div class="scatter-box">
           <h3>전후방 연쇄효과 4사분면 분포도 (기준선 = 1.0)</h3>
-          <p class="note">점을 클릭하거나 마우스를 올리면 해당 산업의 위치를 확인할 수 있습니다.</p>
+          <p class="note">주요 상위 산업은 라벨이 함께 표시되며, 점을 클릭하거나 마우스를 올리면 상세 계수를 볼 수 있습니다.</p>
           <svg id="linkage-svg" viewBox="0 0 540 420" role="img" aria-label="영향력계수와 감응도계수 산점도"></svg>
           <p id="scatter-info" class="detail-banner">점 위에 마우스를 올리거나 클릭해 산업 정보를 확인하세요.</p>
         </div>
